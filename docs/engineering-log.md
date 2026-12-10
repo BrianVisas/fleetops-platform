@@ -49,6 +49,7 @@ Every entry follows the same structure:
 | [EL-031](#el-031-a-dependency-layer-the-cache-kept-losing) | A dependency layer the cache kept losing | CI | fixed |
 | [EL-032](#el-032-a-token-file-that-held-the-command) | A token file that held the command | local cluster | fixed |
 | [EL-033](#el-033-one-environment-too-many-for-the-laptop) | One environment too many for the laptop | local cluster | fixed |
+| [EL-034](#el-034-a-nightly-that-never-ran) | A nightly that never ran | CI | fixed |
 
 ---
 
@@ -1287,14 +1288,58 @@ stays in `deploy/gitops/envs/staging`, so promotion pull requests from package
 own on AKS, where the roadmap had it anyway. ADR-0010 and `docs/PHASE4.md` are
 amended. The bootstrap waits for 10 applications and checks `dev` and Argo CD.
 
-**Verification.** Pending when this was written: Argo CD syncs from `main`, so
-the change can only be tried once it is merged. The check is a fresh cluster,
-`make gitops-bootstrap` ending with all 10 applications synced and healthy,
-the node's memory and CPU while it ran, and the Mac's swap; the numbers go
-into the next pull request.
+**Verification.** After the merge, on a fresh cluster on 2026-12-10,
+`make gitops-bootstrap` had all 10 applications synced and healthy in 5
+minutes, with the dashboard, the API and the Argo CD UI answering through the
+gateway. Five minutes later all 10 were still synced and healthy; the node used
+2.77 GiB of the VM's 4.79 GiB at 76% CPU, and macOS reported 30% of its memory
+free. The first attempt, with `staging`, had needed 19 minutes to get 9 of 10
+and then fallen apart.
 
 **Lesson.** PHASE4.md said to decide on measurements whether `staging` fits,
 and the measurement said no, but only on the second attempt to read it: the
 first sign, 13 of 14 healthy, looked like success. On a machine this close to
 its limit, "it got there" is not the same as "it stays there", so the check has
 to include a few minutes after the last application turns healthy.
+
+## EL-034: A nightly that never ran
+
+2026-12-10 · CI · fixed in the pull request that adds this entry
+
+**Symptom.** Every scheduled run of `ci.yml` on `main` had failed, 20 nights in
+a row from 2026-11-20, the first night after #59, to 2026-12-10, each within a
+minute or two. All four `image` jobs failed; pull request runs in the same
+weeks were green. Nobody noticed for three weeks.
+
+**Root cause.** On a schedule, the `images` job built with `no-cache: true` so
+that the nightly proves a build from nothing. #59's second commit (EL-030) added
+`no-cache-filters: runtime` to the same step for every run. buildx refuses the
+two together, before building anything:
+
+```
+ERROR: failed to build: --no-cache and --no-cache-filter cannot currently be used together
+```
+
+Pull requests never set `no-cache`, so no check before the merge took that
+path. And a failed scheduled run only shows in the Actions tab, which nothing
+made anyone look at.
+
+**Fix.**
+
+- The nightly sets `no-cache` and no filter; every other run sets the filter
+  and not `no-cache`. Without the cache the runtime stage is rebuilt anyway.
+- `workflow_dispatch` takes `from_scratch`, so the nightly's path can be run on
+  a branch before it merges:
+  `gh workflow run ci.yml --ref <branch> -f from_scratch=true`.
+- A failed nightly opens the issue "Nightly CI is failing", labelled `bug`, or
+  comments on it if it is already open.
+
+**Verification.** Locally, `docker buildx build` with both flags failed with the
+error above, and with either one alone it built. In CI, this pull request's
+branch was run with `from_scratch=true`, and the four images built without the
+cache.
+
+**Lesson.** A path that only runs on a schedule is untested code until
+something runs it on purpose, so give it a way to run on demand and use it in
+the pull request that changes it. And a check nobody hears about is not a
+check: the nightly reported correctly for 20 nights to no one.
