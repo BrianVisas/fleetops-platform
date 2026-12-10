@@ -25,7 +25,15 @@ on:
   # the hour: GitHub delays schedules that start at :00.
   schedule:
     - cron: "23 3 * * *"
+  # `gh workflow run ci.yml --ref <branch> -f from_scratch=true` runs a branch
+  # the way the nightly does, so a change to the nightly's path can be tested
+  # before it merges. Pull requests never take that path (EL-034).
   workflow_dispatch:
+    inputs:
+      from_scratch:
+        description: Build the images without the layer cache, as the nightly run does
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,9 +76,12 @@ jobs:
       # The runtime stage is rebuilt every time: it upgrades the OS packages,
       # and a cached upgrade is as old as the cache. The scan caught a cached
       # web-ui layer with nginx 1.30.6 when 1.30.7 had the fixes (EL-030).
-      # The nightly run builds without the layer cache, which proves every day
-      # that the images still build from their inputs, and refreshes main's
-      # cache.
+      # The nightly run (or a dispatch with from_scratch) builds without the
+      # layer cache, which proves every day that the images still build from
+      # their inputs, and refreshes main's cache. buildx refuses no-cache and
+      # no-cache-filters together, so that run sets only the first; it rebuilds
+      # the runtime stage anyway. Setting both failed every nightly for three
+      # weeks (EL-034).
       - name: Build for amd64
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -79,8 +90,8 @@ jobs:
           tags: fleetops/${{ matrix.service }}:ci
           build-contexts: ${{ steps.maven-home.outputs.path && format('maven-home={0}', steps.maven-home.outputs.path) || '' }}
           build-args: ${{ steps.maven-home.outputs.path && 'MAVEN_ARGS=--offline' || '' }}
-          no-cache: ${{ github.event_name == 'schedule' }}
-          no-cache-filters: runtime
+          no-cache: ${{ github.event_name == 'schedule' || inputs.from_scratch == true }}
+          no-cache-filters: ${{ !(github.event_name == 'schedule' || inputs.from_scratch == true) && 'runtime' || '' }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
           outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.service }}.tar
@@ -183,3 +194,31 @@ jobs:
       pull-requests: write   # release-please: the release pull request
       packages: write        # push to ghcr.io with GITHUB_TOKEN
     uses: ./.github/workflows/release.yml
+
+  # A failed nightly run opens an issue, or adds the run to the one already
+  # open. Nobody watches the Actions tab at 03:23, and the nightly once failed
+  # for three weeks before anyone looked (EL-034).
+  nightly-report:
+    name: report a failed nightly run
+    needs: [images, scan, acceptance, e2e, cluster]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the issue
+        run: |
+          title="Nightly CI is failing"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --label bug --body "The nightly run of ci.yml failed: $RUN_URL
+
+          Read the failed job's log before rerunning it. Close this issue when a nightly run is green again."
+          fi

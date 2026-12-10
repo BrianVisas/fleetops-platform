@@ -37,11 +37,15 @@ customer sees, so the same suites can later run against the kind cluster
 |---------|-----------|-----|
 | Pull request | `fleet-api.yml` and `go-services.yml` when their service changed; `ci.yml` and `security.yml` always. `ci.yml` builds each image once, then scans it, runs the acceptance and browser suites on Compose and installs it on kind, all with that one build, and last builds the multi-arch images (ADR-0009) | the fast layers only where code changed; the system-level checks on every change, because a result about the system does not depend on which files moved |
 | Push to `main` | the same; once everything in `ci.yml` passed, the images are published to GHCR as `:main` and `:sha-<commit>` (ADR-0005) | what ships is the build that was tested, tagged with the commit, and nothing ships after a red check |
-| Nightly, UTC | `ci.yml` at 03:23, built without the cache; `security.yml` at 04:17 | base images and vulnerability databases change without a commit; a nightly run finds that before the next pull request does |
+| Nightly, UTC | `ci.yml` at 03:23, built without the cache; `security.yml` at 04:17. A failed `ci.yml` nightly opens the issue "Nightly CI is failing", or comments on it if it is open | base images and vulnerability databases change without a commit; a nightly run finds that before the next pull request does, and someone has to hear about it (EL-034) |
 | Release | merging the release-please pull request tags the version and publishes the images as `:<version>` | a release is a commit that already passed everything above on `main` |
 
 The nightly times are off the hour on purpose: GitHub delays schedules that
 start at :00.
+
+A change to the nightly's own path is tested before it merges by running the
+branch the way the night does:
+`gh workflow run ci.yml --ref <branch> -f from_scratch=true`.
 
 ## What must be green to merge
 
