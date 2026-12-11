@@ -4,6 +4,7 @@ Feature: Register and manage vehicles
   I want to register, list, update and delete vehicles
   So that the fleet in the system matches the fleet on the road
 
+  @smoke
   Scenario: Registering a new vehicle
     When I register a vehicle of model "ID.4" with software version "1.0.0"
     Then the response status is 201
@@ -19,6 +20,7 @@ Feature: Register and manage vehicles
     Then the response status is 400
     And the error message mentions "vin"
 
+  @smoke
   Scenario: Reading a stored vehicle
     Given a registered vehicle
     When I fetch that vehicle

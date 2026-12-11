@@ -4,6 +4,7 @@ Feature: Ingest vehicle telemetry
   I want vehicles to send telemetry continuously
   So that I can see the current state of each vehicle
 
+  @smoke
   Scenario: A registered vehicle sends a reading
     Given a registered vehicle
     When the vehicle sends a reading with speed 88.5 km/h

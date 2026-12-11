@@ -1,0 +1,41 @@
+# The smoke test of one environment (ADR-0012). Argo CD runs the Job as a
+# PostSync hook; a plain `helm install`, as in CI, runs it straight away.
+
+image:
+  repository: ghcr.io/brianvisas/fleetops-smoke
+  # Environments set the tag and the digest, like the services' images
+  # (deploy/gitops/envs/<env>/images/smoke.yaml, ADR-0011), and require the
+  # digest. The default renders for `helm lint` and the Trivy config scan, and
+  # names no image that exists: forgetting the tag fails the pull instead of
+  # running some other version (EL-036).
+  tag: unset
+  digest: ""
+  requireDigest: false
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# The tag every deployment below must run before the scenarios start. Empty
+# skips that check; the environments set it to their commit tag.
+expectedTag: ""
+
+deployments:
+  - fleet-api
+  - telemetry-ingest
+  - web-ui
+  - vehicle-sim
+
+# How long to wait for those deployments to finish rolling out.
+timeoutSeconds: 600
+
+urls:
+  fleetApi: http://fleet-api:8080
+  telemetry: http://telemetry-ingest:8081
+  webUi: http://web-ui:8080
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 192Mi

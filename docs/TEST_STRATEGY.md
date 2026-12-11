@@ -16,6 +16,7 @@ are few, slow and close to what the customer does:
 | Unit and slice tests | `services/*` (`*Test`, `*_test.go`) | JUnit 6, Mockito, Spring `@WebMvcTest`; `go test -race` | nothing: mocks and fakes | logic and edge cases, one class or function at a time |
 | Integration tests | `services/fleet-api` (`*IT`), `services/telemetry-ingest` (`-tags=integration`) | Testcontainers, testcontainers-go | a real Postgres 17 with the real Flyway migrations | SQL, mappings, migrations and constraints behave as the code assumes |
 | Acceptance tests | `tests/acceptance` | Cucumber + REST Assured, pytest-bdd, Robot Framework (ADR-0006) | the whole stack over HTTP, started with Compose | every acceptance criterion of every customer issue |
+| Smoke tests | `tests/acceptance/smoke`, `deploy/charts/fleetops-smoke` (ADR-0012) | the pytest-bdd suite, as a Kubernetes Job | an environment as deployed, from inside it, after every Argo CD sync | the version just deployed is the one running, and it works end to end: the scenarios tagged `@smoke` |
 | End-to-end tests | `tests/e2e` | Playwright for TypeScript and for Java (ADR-0007), in Chromium, Firefox and WebKit | the whole stack through a browser | an operator can do the same through the dashboard |
 | Security checks | `.github/workflows/security.yml`, the image scan in `ci.yml` | gitleaks, Trivy, govulncheck | history, config files and the built images | no secrets, no fixable HIGH or CRITICAL vulnerability, no misconfiguration (`docs/SECURITY_POLICY.md`) |
 
@@ -36,7 +37,8 @@ customer sees, so the same suites can later run against the kind cluster
 | Trigger | What runs | Why |
 |---------|-----------|-----|
 | Pull request | `fleet-api.yml` and `go-services.yml` when their service changed; `ci.yml` and `security.yml` always. `ci.yml` builds each image once, then scans it, runs the acceptance and browser suites on Compose and installs it on kind, all with that one build, and last builds the multi-arch images (ADR-0009) | the fast layers only where code changed; the system-level checks on every change, because a result about the system does not depend on which files moved |
-| Push to `main` | the same; once everything in `ci.yml` passed, the images are published to GHCR as `:main` and `:sha-<commit>` (ADR-0005) | what ships is the build that was tested, tagged with the commit, and nothing ships after a red check |
+| Push to `main` | the same; once everything in `ci.yml` passed, the images are published to GHCR as `:main` and `:sha-<commit>` (ADR-0005), and `dev` is pinned to them (ADR-0011) | what ships is the build that was tested, tagged with the commit, and nothing ships after a red check |
+| Every Argo CD sync of an environment | the smoke test, as a PostSync Job: it waits for the rollout, then runs the `@smoke` scenarios against the environment (ADR-0012) | a deploy is done when the running environment has passed a test, not when its pods are up |
 | Nightly, UTC | `ci.yml` at 03:23, built without the cache; `security.yml` at 04:17. A failed `ci.yml` nightly opens the issue "Nightly CI is failing", or comments on it if it is open | base images and vulnerability databases change without a commit; a nightly run finds that before the next pull request does, and someone has to hear about it (EL-034) |
 | Release | merging the release-please pull request tags the version and publishes the images as `:<version>` | a release is a commit that already passed everything above on `main` |
 

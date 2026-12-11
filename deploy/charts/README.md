@@ -7,6 +7,7 @@ cluster (`infra/local`); Argo CD takes over the installing in package 4.
 |-------|------------------|
 | `fleetops-postgres` | the database: a CloudNativePG `Cluster` with PostgreSQL 17 |
 | `fleetops-service` | one service, as set by its values file: `values-fleet-api.yaml`, `values-telemetry-ingest.yaml`, `values-web-ui.yaml`, `values-vehicle-sim.yaml` |
+| `fleetops-smoke` | the smoke test of one environment, a Job run after every sync (ADR-0012) |
 
 The CloudNativePG operator and Envoy Gateway are part of the cluster itself:
 `infra/local/cluster-up.sh` installs them.
@@ -74,3 +75,17 @@ helm template fleet-api deploy/charts/fleetops-service --values deploy/charts/fl
 
 CI lints every chart with every values file, installs them all on a kind
 cluster, and runs the acceptance tests against it (`.github/workflows/cluster.yml`).
+
+## fleetops-smoke
+
+The smoke test of one environment (ADR-0012): a Job that waits until every
+deployment runs the expected images and has finished rolling out, then runs the
+acceptance scenarios tagged `@smoke` from inside the cluster. Argo CD runs it
+as a PostSync hook after every sync, and a failed run fails the sync. A
+ConfigMap holding the expected tag makes each deploy a change, so that every
+deploy syncs the application and runs the hook. The Job's service account may
+only read the deployments in its own namespace.
+
+CI installs the chart on kind with `helm install`, which starts the Job at once,
+and runs it twice: against the images the services run, where it must pass, and
+against a tag no service runs, where it must fail.

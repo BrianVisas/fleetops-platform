@@ -73,6 +73,29 @@ python3 tests/acceptance/check_traceability.py --issues /tmp/issues.json
 
 A failing step prints the full request and response in all three reports.
 
+## The smoke test
+
+A few scenarios also carry `@smoke`. After every Argo CD sync, an environment
+runs them against itself, from inside the cluster, with the pytest-bdd suite
+packaged as an image (ADR-0012):
+
+- `Dockerfile` builds that image from this directory: `features/`,
+  `pytest-bdd/` and `smoke/`.
+- `smoke/smoke.py` waits until every deployment runs the expected images and
+  has finished rolling out, checks that the dashboard loads and proxies the
+  API, and then runs `pytest -m smoke`.
+- `deploy/charts/fleetops-smoke` runs it as a Job.
+
+Keep `@smoke` to a handful of scenarios that touch every service and the
+database: the smoke test should be broad and shallow, and the full suites run
+in CI. Cucumber and Robot ignore the tag.
+
+To run the smoke scenarios locally against a running stack:
+
+```bash
+tests/acceptance/pytest-bdd/run.sh -m smoke
+```
+
 ## Running locally
 
 Start the stack first, from the repository root:

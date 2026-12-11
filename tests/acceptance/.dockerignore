@@ -1,0 +1,10 @@
+# Only the smoke image is built from here (Dockerfile): it needs features/,
+# pytest-bdd/ and smoke/, and none of the local runs' leftovers.
+cucumber/
+robot/
+**/.venv/
+**/reports/
+**/__pycache__/
+*.md
+coverage-exceptions.txt
+check_traceability.py

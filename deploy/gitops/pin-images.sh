@@ -52,13 +52,18 @@ digest_of() {
     tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" { print $2 }'
 }
 
+# The services, one per values file of the service chart, and the smoke test
+# image, which is pinned the same way (ADR-0012).
+services=$(for values in deploy/charts/fleetops-service/values-*.yaml; do
+  service=$(basename "$values" .yaml)
+  echo "${service#values-}"
+done)
+
 # Every digest first, then the files: a service without an image leaves the
 # environment as it was.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for values in deploy/charts/fleetops-service/values-*.yaml; do
-  service=$(basename "$values" .yaml)
-  service=${service#values-}
+for service in $services smoke; do
   digest=$(digest_of "$owner/fleetops-$service")
   if ! echo "$digest" | grep -qE '^sha256:[0-9a-f]{64}$'; then
     echo "could not get the digest of $owner/fleetops-$service:$tag from $registry (curl's error, if any, is above)" >&2
