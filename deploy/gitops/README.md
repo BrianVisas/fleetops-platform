@@ -13,7 +13,11 @@ What Argo CD runs on the local cluster (ADR-0010). After a one-time
 | `apps/platform-config.yaml` | `infra/local/gateway.yaml` and `infra/local/namespaces.yaml` |
 | `apps/fleetops.yaml` | ApplicationSets: one application per environment and component |
 | `argocd/values.yaml` | the Argo CD chart's values, used by the bootstrap and by `apps/argocd.yaml` |
-| `envs/<env>/values.yaml` | what every service in that environment runs: image tag, hostname, pull secret. `dev` runs on the local cluster; `staging` is recorded here and runs from Phase 6 (EL-033) |
+| `envs/<env>/values.yaml` | what every service in that environment gets: hostname, pull secret. `dev` runs on the local cluster; `staging` is recorded here and runs from Phase 6 (EL-033) |
+| `envs/<env>/images/<service>.yaml` | the image that service runs there, as a commit tag and a digest (ADR-0011) |
+| `pin-images.sh` | writes an environment's image files for a commit tag, with the digests from GHCR; `release.yml` runs it for `dev` after every merge |
+| `promote.sh` | `make promote FROM=dev TO=staging`: the pull request that copies `dev`'s image files to `staging` |
+| `check-images.sh` | CI: every service is pinned by digest, and an environment's images come from one commit |
 | `check-versions.sh` | CI: the platform versions here match `infra/local/versions.env` |
 
 ## Sync order
@@ -31,9 +35,17 @@ before to be healthy:
 
 ## Common changes
 
-- **Move an environment to another image:** change `image.tag` in
-  `envs/<env>/values.yaml`. Every service in it moves; one commit builds all
-  four images with the same tag.
+- **A new version in `dev`:** merge to `main`. Once CI has published the
+  images, its `deploy to dev` job pins `envs/dev/images` to them and commits
+  `chore(dev): deploy sha-<commit>`; Argo CD syncs within three minutes.
+- **Promote to `staging`:** `make promote FROM=dev TO=staging` on an
+  up-to-date `main`, then review and merge the pull request it opens.
+- **Roll back:** revert the commit that moved the environment
+  (`git revert <commit>`, as a pull request). For `dev`, the next merge to
+  `main` moves it forward again.
+- **Repair an environment by hand:** `deploy/gitops/pin-images.sh <env>
+  sha-<commit>` writes its image files from GHCR, using the read token in
+  `~/.config/fleetops`; commit the result as a pull request.
 - **Add a service to an environment:** an element in the `fleetops-services`
   list in `apps/fleetops.yaml`.
 - **Upgrade a platform chart:** the version in `infra/local/versions.env` and in

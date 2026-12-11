@@ -50,16 +50,25 @@ jobs:
           done
 
       # What Argo CD renders for every environment and service (deploy/gitops):
-      # the service's values, then the environment's. And the platform's chart
-      # versions in the Argo CD applications must match versions.env.
+      # the service's values, the environment's, then the service's pinned
+      # image in that environment (ADR-0011). And the platform's chart versions
+      # in the Argo CD applications must match versions.env.
       - name: Check the GitOps configuration
         run: |
-          for file in deploy/gitops/*.yaml deploy/gitops/*/*.yaml deploy/gitops/envs/*/*.yaml; do
+          for file in deploy/gitops/*.yaml deploy/gitops/*/*.yaml deploy/gitops/envs/*/*.yaml deploy/gitops/envs/*/images/*.yaml; do
             yq e 'true' "$file" >/dev/null || { echo "not valid YAML: $file"; exit 1; }
           done
+          deploy/gitops/check-images.sh
           for env in deploy/gitops/envs/*/; do
             for values in deploy/charts/fleetops-service/values-*.yaml; do
-              helm template x deploy/charts/fleetops-service --values "$values" --values "$env/values.yaml" >/dev/null
+              service=$(basename "$values" .yaml)
+              service=${service#values-}
+              # The same three files, in the same order, as the ApplicationSet.
+              # The image must come out pinned by digest.
+              helm template x deploy/charts/fleetops-service --values "$values" \
+                --values "$env/values.yaml" --values "$env/images/$service.yaml" |
+                grep -qE 'image: "ghcr.io/[^"]+:sha-[0-9a-f]{7}@sha256:[0-9a-f]{64}"' ||
+                { echo "$env: $service does not render with a pinned image"; exit 1; }
             done
             echo "renders: $(basename "$env")"
           done
