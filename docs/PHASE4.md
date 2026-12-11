@@ -27,11 +27,12 @@ ADR, the way Phase 3 handled its tool choices.
   2026 and gets no more fixes. The Gateway API, the successor to Ingress, with
   Envoy Gateway as its implementation; the charts ship an `HTTPRoute` instead of
   an `Ingress`.
-- **How a new image reaches `dev` (ADR-0011, package 5).** Either CI writes the
-  new tag into `deploy/gitops/dev` after the images are published, or Argo CD
-  Image Updater watches GHCR and writes it back. Both keep git as the record of
-  what runs. The first keeps all moving parts in one workflow; the second is
-  the pull model Argo CD is built around. Decided by trying both in package 5.
+- **How a new image reaches `dev` (ADR-0011, package 5): decided.** CI
+  writes it into git: after the images are published, `release.yml` pins
+  `envs/dev/images` to them by digest and commits to `main`. Argo CD Image
+  Updater, the other candidate, was ruled out on paper instead of built: it
+  needs a git credential with write access inside the cluster, which today
+  holds only read-only ones, and it is one more controller on a full laptop.
 - **Where `staging` runs until Phase 6 (ADR-0010, package 4): decided, on
   measurement.** Not on the laptop. The plan was a second namespace on the kind
   cluster, and measured on the Mac it did not fit next to `dev` and Argo CD
@@ -46,8 +47,8 @@ GitHub ────────────────────────�
                                         │
 main ──► release.yml ──► GHCR images    │  argocd        polls the repo, syncs
    │                          ▲         │  envoy-gateway the dashboard and API on localhost
-   └──► CI bumps dev tag      │ pull    │  cnpg-system   the Postgres operator
-        in deploy/gitops/dev ─┼─────────┤  fleetops-dev      web-ui, fleet-api, telemetry-ingest,
+   └──► CI pins dev's images  │ pull    │  cnpg-system   the Postgres operator
+        by digest, in git ────┼─────────┤  fleetops-dev      web-ui, fleet-api, telemetry-ingest,
                               │         │                    vehicle-sim, Postgres, smoke Job
                               └─────────┘  (staging: deploy/gitops/envs/staging, runs from Phase 6)
 ```
@@ -92,6 +93,6 @@ polling interval (three minutes by default) between a merge and the sync.
       on kind in CI with the acceptance suites passing against it
 - [ ] No secret in git: repository access, registry access and database
       passwords exist only in the cluster
-- [ ] ADR-0008, ADR-0010 and ADR-0011 record the decisions
+- [x] ADR-0008, ADR-0010 and ADR-0011 record the decisions
 - [ ] `docs/RUNBOOK.md` is written
 - [ ] Tag `v0.4.0` via release-please

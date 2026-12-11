@@ -27,9 +27,12 @@ keep in step. So there is one chart, and each service is a values file:
 | route paths | `/api` | `/telemetry`, `/vehicles` | `/` | none |
 | memory request / limit | 512 Mi / 512 Mi | 32 Mi / 128 Mi | 16 Mi / 64 Mi | 16 Mi / 64 Mi |
 
-An environment adds its own values on top: the hostname (`route.host`), the
-image tag, and the pull secret for the private GHCR images (`imagePullSecrets`).
-Argo CD's environments keep them in `deploy/gitops/envs/<env>/values.yaml`.
+An environment adds its own values on top: the hostname (`route.host`) and the
+pull secret for the private GHCR images (`imagePullSecrets`) in
+`deploy/gitops/envs/<env>/values.yaml`, and each service's image, as a tag and
+a digest, in `deploy/gitops/envs/<env>/images/<service>.yaml`. With
+`image.digest` set, the pod runs exactly that image; without it, as in CI and
+`make cluster-deploy`, it goes by the tag (ADR-0011).
 
 Every pod runs as uid 10001 with no privilege escalation, no Linux capabilities,
 a read-only root filesystem with `/tmp` as the one writable place, and no

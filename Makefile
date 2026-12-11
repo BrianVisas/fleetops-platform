@@ -1,7 +1,7 @@
 # One entry point for the whole repo.
 COMPOSE := docker compose -f deploy/compose/docker-compose.yml
 
-.PHONY: help build test up down logs sim ps clean fmt cluster-up cluster-deploy cluster-down cluster-status gitops-bootstrap gitops-status
+.PHONY: help build test up down logs sim ps clean fmt cluster-up cluster-deploy cluster-down cluster-status gitops-bootstrap gitops-status promote github-rulesets
 
 help:
 	@echo "make build   - build every service image"
@@ -21,6 +21,9 @@ help:
 	@echo
 	@echo "make gitops-bootstrap - once per cluster: Argo CD runs everything from deploy/gitops (ADR-0010)"
 	@echo "make gitops-status    - the Argo CD applications, synced and healthy or not"
+	@echo "make promote FROM=dev TO=staging - open the pull request that gives TO the images FROM runs (ADR-0011)"
+	@echo
+	@echo "make github-rulesets - apply infra/github/ruleset-*.json to the GitHub repository"
 
 build:
 	$(COMPOSE) build
@@ -81,3 +84,14 @@ gitops-bootstrap:
 
 gitops-status:
 	kubectl get applications -n argocd
+
+# Promotion (Phase 4 package 5): a pull request that copies one environment's
+# pinned images to the next. dev itself is moved by CI after every merge.
+FROM ?= dev
+TO ?= staging
+promote:
+	deploy/gitops/promote.sh $(FROM) $(TO)
+
+# Repository settings kept as code: main cannot be deleted or force-pushed.
+github-rulesets:
+	infra/github/apply-rulesets.sh

@@ -50,6 +50,7 @@ Every entry follows the same structure:
 | [EL-032](#el-032-a-token-file-that-held-the-command) | A token file that held the command | local cluster | fixed |
 | [EL-033](#el-033-one-environment-too-many-for-the-laptop) | One environment too many for the laptop | local cluster | fixed |
 | [EL-034](#el-034-a-nightly-that-never-ran) | A nightly that never ran | CI | fixed |
+| [EL-035](#el-035-green-checks-from-four-days-ago) | Green checks from four days ago | workflow | no code change |
 
 ---
 
@@ -1343,3 +1344,43 @@ cache.
 something runs it on purpose, so give it a way to run on demand and use it in
 the pull request that changes it. And a check nobody hears about is not a
 check: the nightly reported correctly for 20 nights to no one.
+
+## EL-035: Green checks from four days ago
+
+2026-12-11 · workflow · no code change; the rule is in this entry
+
+**Symptom.** Six Dependabot pull requests from 2026-12-07 were asked to rebase
+with `@dependabot rebase`, and `gh pr checks <nr> --watch` reported four of them
+green within seconds: #60, #68, #51 and #67. The two that came back red, #66
+and #71, failed govulncheck on four Go standard-library vulnerabilities fixed in
+Go 1.27.5 (GO-2026-7038, -7049, -7051, -7052), in code neither of them touched.
+
+**Root cause.** Dependabot had rebased only #66 and #71. The other four still
+had their commits of 2026-12-07, with no new commit and no reply to the
+comment, and `gh pr checks` reports the checks of a pull request's head commit,
+whenever they ran. Their green was four days old: it came from runs against the
+`main` of 2026-12-07, before #62, #63 and #72, and before the Go advisories were
+published. Rebased onto the current `main`, all four would have been red on
+govulncheck too, like #66 and #71. The fast answer from `--watch` was the hint:
+nothing was running.
+
+**Fix.** No code change. Go moved to 1.27.5 first (#73); then the batch was
+rebased again, and this time each pull request's newest commit date was checked
+before its checks were read:
+
+```sh
+gh pr view <nr> --json commits -q '.commits[-1].committedDate'
+```
+
+Where Dependabot ignored `@dependabot rebase` again, as with #66 and later #70,
+`@dependabot recreate` built the pull request again from the current `main`.
+
+**Verification.** After #73, all six pull requests had commits from
+2026-12-11 and green checks, and were merged, and the push runs on `main` after
+them were green. #70 was recreated at 10:44, its checks ran from 10:44:30, and
+it was merged on that run; the push run after it logged in to GHCR four times
+with docker/login-action 4.8.0, the first real test of #60.
+
+**Lesson.** A check result belongs to a commit, not to a pull request. Before
+trusting green, know which commit it ran on and against which base, especially
+when a bot was asked to change that commit and may not have.

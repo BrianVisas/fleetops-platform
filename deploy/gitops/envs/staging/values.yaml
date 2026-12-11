@@ -1,13 +1,12 @@
-# staging: what every service in fleetops-staging will run, on top of its own
+# staging: what every service in fleetops-staging will get, on top of its own
 # values file. It has no cluster until Phase 6: next to dev and Argo CD it did
-# not fit on the laptop (EL-033). Promotion pull requests already change this
-# file, so the record of what staging should run starts now.
+# not fit on the laptop (EL-033). Promotion pull requests already change it, so
+# the record of what staging should run starts now.
 #
-# A new image reaches staging by a pull request that copies dev's tag here
-# (`make promote`, package 5), and reverting that pull request rolls it back.
-image:
-  tag: sha-0123d6f
-
+# Which image each service runs is in images/<service>.yaml, pinned by digest.
+# A new image arrives by a pull request that copies dev's files here
+# (`make promote FROM=dev TO=staging`), and reverting that pull request rolls
+# staging back (ADR-0011).
 imagePullSecrets:
   - name: ghcr-pull
 

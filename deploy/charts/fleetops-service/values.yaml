@@ -13,6 +13,10 @@ image:
   repository: ghcr.io/brianvisas/fleetops-service
   # A released version by default; environments set their own.
   tag: "0.3.0"
+  # sha256:... of the image index. When set, it decides what runs and the tag
+  # only names it. Argo CD's environments set it (ADR-0011); a chart installed
+  # by hand or in CI goes by the tag.
+  digest: ""
   pullPolicy: IfNotPresent
 
 # Secrets with registry credentials, by name. The GHCR images are private, so

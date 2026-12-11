@@ -8,6 +8,8 @@ name: release
 #     Conventional Commits since the last release;
 #   - every service image is built for linux/amd64 and linux/arm64 and pushed to
 #     GHCR as :main and :sha-<commit>, with build provenance and an SBOM attached.
+#   - dev is pinned to those images by digest, and Argo CD deploys them
+#     (deploy-dev, ADR-0011).
 # When the push is the merge of that release pull request, release-please creates
 # the tag and the GitHub release, and the same images are also tagged with the
 # version (0.2.0 and 0.2).
@@ -125,3 +127,55 @@ jobs:
           # They are not signed; signing (cosign) is a later step.
           provenance: mode=max
           sbom: true
+
+  # dev follows main: once every image of this commit is in GHCR, dev's image
+  # files are pinned to them by digest and committed to main, and Argo CD syncs
+  # dev within its polling interval (ADR-0011). The push uses GITHUB_TOKEN, and
+  # GitHub starts no workflow for a push made with it, so this commit does not
+  # run CI again and cannot loop.
+  deploy-dev:
+    name: deploy to dev
+    needs: images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write        # commit dev's image files to main
+      packages: read         # read the digests from ghcr.io
+    # ci.yml already runs main's pushes one after another; this also keeps two
+    # deploys from pushing to main at the same moment.
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    steps:
+      # main as it is now, which may be ahead of the commit being deployed; the
+      # commit is pushed on top of it.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Pin dev to this commit's images
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: deploy/gitops/pin-images.sh dev "sha-${GITHUB_SHA::7}"
+
+      - name: Commit and push
+        run: |
+          tag="sha-${GITHUB_SHA::7}"
+          git add deploy/gitops/envs/dev/images
+          if git diff --cached --quiet; then
+            echo "dev already runs $tag"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "chore(dev): deploy $tag"
+          # main can move while this job runs. The commit only touches dev's
+          # image files, so rebasing it onto the new main cannot conflict.
+          for attempt in 1 2 3; do
+            git push -q origin HEAD:main && { echo "dev: $tag"; exit 0; }
+            echo "push $attempt refused, main moved; rebasing"
+            git pull -q --rebase origin main
+          done
+          exit 1

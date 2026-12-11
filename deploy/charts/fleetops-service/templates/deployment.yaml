@@ -37,7 +37,9 @@ spec:
       {{- end }}
       containers:
         - name: {{ include "fleetops-service.name" . }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          # With a digest the node pulls exactly that image, whatever the tag
+          # points to by then; the tag stays in the name for people (ADR-0011).
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ with .Values.image.digest }}@{{ . }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- with .Values.args }}
           args:

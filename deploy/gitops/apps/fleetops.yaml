@@ -12,8 +12,10 @@
 # the migrations. Kubernetes' restarts do the ordering; the probes keep traffic
 # away until each service is ready.
 #
-# The image tag and the hostname of an environment are in envs/<env>/values.yaml.
-# Moving dev to a new image is a change to that one file (package 5).
+# An environment's hostname and pull secret are in envs/<env>/values.yaml, and
+# each service's image, pinned by digest, in envs/<env>/images/<service>.yaml.
+# CI rewrites dev's image files after every publish from main; staging's change
+# by promotion pull request (ADR-0011).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -89,6 +91,7 @@ spec:
             valueFiles:
               - "$values/deploy/charts/fleetops-service/values-{{ .service }}.yaml"
               - "$values/deploy/gitops/envs/{{ .env }}/values.yaml"
+              - "$values/deploy/gitops/envs/{{ .env }}/images/{{ .service }}.yaml"
         - repoURL: git@github.com:BrianVisas/fleetops-platform.git
           targetRevision: main
           ref: values
