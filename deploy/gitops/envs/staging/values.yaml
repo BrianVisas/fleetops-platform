@@ -7,6 +7,11 @@
 # A new image arrives by a pull request that copies dev's files here
 # (`make promote FROM=dev TO=staging`), and reverting that pull request rolls
 # staging back (ADR-0011).
+# Without its image file a service does not render at all, instead of running
+# the chart's default image (EL-036).
+image:
+  requireDigest: true
+
 imagePullSecrets:
   - name: ghcr-pull
 

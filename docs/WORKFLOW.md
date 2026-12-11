@@ -19,12 +19,26 @@ I play two roles in this repo. Keep them separate.
    - `fix: reject telemetry with missing vehicle id`
    - `test:`, `ci:`, `docs:`, `refactor:`, `chore:`
 4. Open a pull request, link the issue (`Closes #12`), fill in the template.
-5. Merge only when CI is green.
-6. At the end of a phase, tag the release: `git tag v0.1.0 && git push --tags`.
+5. Merge only when CI is green, with the merge depending on the checks:
+
+   ```sh
+   sleep 20; gh pr checks --watch && gh pr merge --squash --delete-branch --body ""
+   ```
+
+   Run straight after `gh pr create`, `gh pr checks` finds no checks yet and
+   returns at once, so a merge on the next line would go in untested (EL-036).
+   The `sleep` gives GitHub time to register them, and `&&` stops the merge
+   when they fail.
+6. At the end of a phase, merge release-please's release pull request; it
+   creates the tag and the GitHub release (ADR-0005).
 
 ## Rules
 
-- No direct commits to `main`.
+- No commits to `main` by hand. The one direct commit is CI's own
+  `chore(dev): deploy sha-<commit>` after every merge (ADR-0011).
 - A broken pipeline is fixed before new work starts.
 - Non-obvious decisions get an ADR in `docs/adr/`.
+- A change that moves configuration from one file to another, where Argo CD
+  reads the two at different moments, is two pull requests: the first adds the
+  new place and keeps the old one, the second removes the old one (EL-036).
 - Cloud resources are created and destroyed with Terraform only.

@@ -71,6 +71,13 @@ jobs:
                 { echo "$env: $service does not render with a pinned image"; exit 1; }
             done
             echo "renders: $(basename "$env")"
+            # And without the image file it must not render at all (EL-036).
+            if helm template x deploy/charts/fleetops-service --values deploy/charts/fleetops-service/values-web-ui.yaml \
+                --values "$env/values.yaml" >/dev/null 2>&1; then
+              echo "$env: renders without its image file; it must fail instead"
+              exit 1
+            fi
+            echo "refuses to render without an image file: $(basename "$env")"
           done
           deploy/gitops/check-versions.sh
 
