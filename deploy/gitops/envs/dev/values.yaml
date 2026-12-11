@@ -6,6 +6,11 @@
 
 # The GHCR packages are private; gitops-bootstrap.sh puts this secret, with a
 # read-only token, into the namespace.
+# Without its image file a service does not render at all, instead of running
+# the chart's default image (EL-036).
+image:
+  requireDigest: true
+
 imagePullSecrets:
   - name: ghcr-pull
 

@@ -50,6 +50,12 @@ controller:
       memory: 256Mi
     limits:
       memory: 768Mi
+# Liveness probes with room for a busy node. The chart's defaults (1 s timeout,
+# 3 failures) killed the repo server 12 times while the node's CPU was at its
+# limit; each restart cost more CPU and left syncs hanging (EL-036). Now a pod
+# is restarted after a minute without an answer, not after 30 seconds without
+# one within a second. The readiness probes stay as they are: they take a pod
+# out of service but never restart it.
 repoServer:
   resources:
     requests:
@@ -57,6 +63,9 @@ repoServer:
       memory: 128Mi
     limits:
       memory: 512Mi
+  livenessProbe:
+    timeoutSeconds: 5
+    failureThreshold: 6
 server:
   resources:
     requests:
@@ -64,6 +73,9 @@ server:
       memory: 64Mi
     limits:
       memory: 256Mi
+  livenessProbe:
+    timeoutSeconds: 5
+    failureThreshold: 6
   # The UI through the cluster's Gateway (ADR-0008).
   httproute:
     enabled: true

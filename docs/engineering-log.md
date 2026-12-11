@@ -51,6 +51,7 @@ Every entry follows the same structure:
 | [EL-033](#el-033-one-environment-too-many-for-the-laptop) | One environment too many for the laptop | local cluster | fixed |
 | [EL-034](#el-034-a-nightly-that-never-ran) | A nightly that never ran | CI | fixed |
 | [EL-035](#el-035-green-checks-from-four-days-ago) | Green checks from four days ago | workflow | no code change |
+| [EL-036](#el-036-dev-fell-back-to-v030-and-the-node-ran-out-of-cpu) | dev fell back to v0.3.0, and the node ran out of CPU | GitOps | fixed |
 
 ---
 
@@ -1384,3 +1385,91 @@ with docker/login-action 4.8.0, the first real test of #60.
 **Lesson.** A check result belongs to a commit, not to a pull request. Before
 trusting green, know which commit it ran on and against which base, especially
 when a bot was asked to change that commit and may not have.
+
+## EL-036: dev fell back to v0.3.0, and the node ran out of CPU
+
+2026-12-11 · GitOps · fixed in the pull request that adds this entry
+
+**Symptom.** #74 (ADR-0011) was merged, and CI's new `deploy to dev` job
+committed `chore(dev): deploy sha-7d2bf7a` as designed. Four minutes later
+`dev` was not running `sha-7d2bf7a` by digest. fleet-api and web-ui ran
+`:0.3.0`, the release from Phase 3; telemetry-ingest and vehicle-sim still ran
+`:sha-0123d6f`; none had a digest. Every one of them showed Healthy. Behind
+that:
+
+- the root application's sync had hung at `Running`;
+- the `fleetops-services` ApplicationSet still listed two values files, not
+  three;
+- the repo server, which renders the charts, was in CrashLoopBackOff, with 12
+  restarts, `Exit Code: 137`, `Reason: Error` and `got signal terminated` in
+  its log after a liveness probe timed out;
+- the kind node ran at 475% CPU on its 4 CPUs;
+- kube-scheduler was in `Error`; kube-controller-manager, the CloudNativePG
+  operator and Envoy Gateway each had 9 to 12 restarts; argocd-server had 11;
+- fleet-api was `0/1` and restarting.
+
+Memory was not the problem this time: the node used 2.8 of 4.8 GiB, and the
+Mac had 30% free.
+
+Separately, #74 was merged without its checks: `gh pr checks --watch` ran
+seconds after `gh pr create`, reported "no checks reported", and returned, and
+the merge on the next line did not depend on it. CI ran on `main` afterwards
+and was green, including the render of both environments.
+
+**Root cause.** Three things, each making the next one worse.
+
+1. **One change, applied in two steps, at different times.** #74 moved the
+   image from `envs/dev/values.yaml` into `envs/dev/images/<service>.yaml`
+   and added that file to the ApplicationSet. A service's Application reads
+   the values files' contents from `main` whenever it renders, but its list of
+   values files comes from the ApplicationSet, which the root application
+   replaces later, in wave 2. In between, the services rendered the new
+   `values.yaml`, now without a tag, with the old list, without the image
+   file.
+2. **A default that is a real release.** The chart's default `image.tag` is
+   `0.3.0`, so a missing tag was not an error: it was a downgrade to Phase 3's
+   images, rendered and synced as Healthy. The likeliest reading of the mixed
+   state: fleet-api and web-ui were rendered again before the repo server
+   stopped answering, and the other two were not.
+3. **Probes too tight for a full node.** Every service's image changed at once,
+   so all four rolled, and a rolling update runs the old and the new fleet-api
+   JVM side by side. On a node at its CPU limit, the repo server could not
+   answer its liveness probe within the chart's default 1 second, three times
+   in a row, and was killed; each restart cost more CPU. The control plane's
+   leader-elected components missed their lease renewals the same way. What
+   took the most CPU was not captured before the cluster was rebuilt: the
+   evidence went with it.
+
+**Fix.**
+
+- The cluster was rebuilt from git (`make cluster-down`, `make cluster-up`,
+  `make gitops-bootstrap`). `main` already had the new ApplicationSet, so the
+  services rendered with their image files from the start. 10 of 10
+  applications were synced and healthy after about 7.5 minutes.
+- The chart takes `image.requireDigest`, and both environments set it. Without
+  a digest, a service now fails to render, with a message naming the missing
+  image file, so Argo CD shows an error and changes nothing. The chart's
+  default stays renderable for `helm lint`, the Trivy config scan and CI's own
+  install, which go by the tag.
+- `cluster.yml` now also checks the opposite: an environment rendered without
+  its image file must fail.
+- The repo server's and argocd-server's liveness probes allow 5 seconds and
+  6 failures, so a pod is restarted after a minute of silence, not after 30
+  seconds of answers slower than one second. Readiness probes are unchanged.
+- `docs/WORKFLOW.md`: the merge depends on the checks
+  (`gh pr checks --watch && gh pr merge`, after a short wait); a move of
+  configuration between files that Argo CD reads at different moments is two
+  pull requests; and CI's deploy commit is the one exception to "no commits to
+  `main` by hand".
+
+**Verification.** This pull request's `cluster` job renders both environments
+with their image files and fails to render them without. After the merge, the
+next `deploy to dev` rolls all four services again: a test of the probes under
+the same load, with the node's CPU and the restart counts recorded.
+
+**Lesson.** A default that is a working value hides a missing one. For
+anything that decides what runs, a missing value has to be an error, so the
+system stops instead of guessing. And when one change has to reach two objects
+that a controller updates at different times, either make the order
+irrelevant or ship it in two steps.
+

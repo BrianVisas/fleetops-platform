@@ -39,6 +39,11 @@ spec:
         - name: {{ include "fleetops-service.name" . }}
           # With a digest the node pulls exactly that image, whatever the tag
           # points to by then; the tag stays in the name for people (ADR-0011).
+          # An environment that requires one fails to render without it, so
+          # Argo CD reports an error and changes nothing (EL-036).
+          {{- if .Values.image.requireDigest }}
+          {{- $_ := required "image.digest is not set, and this environment requires one: is envs/<env>/images/<service>.yaml among the values files? (ADR-0011, EL-036)" .Values.image.digest }}
+          {{- end }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ with .Values.image.digest }}@{{ . }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- with .Values.args }}

@@ -67,6 +67,9 @@ architecture.
   `repository:tag@digest`: the digest decides what runs, the tag says which
   commit it was built from. `check-images.sh` fails CI when a file is missing,
   a digest is malformed, or an environment mixes images from several commits.
+  The environments set `image.requireDigest`, so a service whose image file
+  is not read fails to render instead of running the chart's default release
+  (added after EL-036).
 - **Promotion is a pull request.** `make promote FROM=dev TO=staging` copies
   `dev`'s image files to `staging` on a branch and opens a pull request listing
   each image and the commits it brings. Nothing is rebuilt or looked up again,

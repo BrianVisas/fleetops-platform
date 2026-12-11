@@ -17,6 +17,10 @@ image:
   # only names it. Argo CD's environments set it (ADR-0011); a chart installed
   # by hand or in CI goes by the tag.
   digest: ""
+  # true in Argo CD's environments: no digest is then an error, not a fall-back
+  # to the tag above. Without it, an environment whose image file was not read
+  # ran this chart's default release, 0.3.0, as if nothing was wrong (EL-036).
+  requireDigest: false
   pullPolicy: IfNotPresent
 
 # Secrets with registry credentials, by name. The GHCR images are private, so
