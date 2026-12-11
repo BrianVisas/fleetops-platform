@@ -1,0 +1,13 @@
+# What this run of the smoke test is for. Argo CD leaves hooks out of the
+# comparison, so without a normal resource that changes with every deploy the
+# application would never be out of sync, never sync, and never run the hook.
+# This ConfigMap is that resource: it changes with the tag and the digest.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Release.Name }}
+data:
+  expectedTag: {{ .Values.expectedTag | quote }}
+  image: {{ include "fleetops-smoke.image" . | quote }}

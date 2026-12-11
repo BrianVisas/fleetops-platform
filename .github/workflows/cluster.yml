@@ -96,6 +96,35 @@ jobs:
           SIM: 1
         run: infra/local/install-fleetops.sh
 
+      # The smoke test as Argo CD runs it after every sync (ADR-0012), from the
+      # image this commit built. Helm has no hooks of Argo CD's, so it starts
+      # the Job at once. It runs twice: with the tag the services run, which
+      # must pass, and with a tag no service runs, which must fail. A gate is
+      # only proven once it has failed.
+      - name: Smoke test
+        timeout-minutes: 15
+        run: |
+          kind load docker-image fleetops/smoke:ci --name fleetops >/dev/null
+          smoke() {
+            release=$1
+            shift
+            helm install "$release" deploy/charts/fleetops-smoke --namespace fleetops-dev \
+              --set image.repository=fleetops/smoke --set image.tag=ci --set image.pullPolicy=Never "$@" >/dev/null || return 1
+            until [ -n "$(kubectl get job "$release" -n fleetops-dev -o jsonpath='{.status.succeeded}{.status.failed}')" ]; do
+              sleep 5
+            done
+            kubectl logs -n fleetops-dev "job/$release"
+            [ "$(kubectl get job "$release" -n fleetops-dev -o jsonpath='{.status.succeeded}')" = 1 ]
+          }
+          echo "== the images the services run: must pass"
+          smoke fleetops-smoke --set expectedTag=ci
+          echo "== a tag no service runs: must fail"
+          if smoke smoke-must-fail --set expectedTag=sha-0000000 --set timeoutSeconds=20; then
+            echo "the smoke test passed although no service runs sha-0000000"
+            exit 1
+          fi
+          echo "smoke test: passes on the images that run, fails on any other"
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:

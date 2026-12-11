@@ -1462,10 +1462,27 @@ and was green, including the render of both environments.
   pull requests; and CI's deploy commit is the one exception to "no commits to
   `main` by hand".
 
-**Verification.** This pull request's `cluster` job renders both environments
-with their image files and fails to render them without. After the merge, the
-next `deploy to dev` rolls all four services again: a test of the probes under
-the same load, with the node's CPU and the restart counts recorded.
+**Verification.**
+
+- #76's `cluster` job rendered both environments with their image files and
+  refused to render them without. 23 checks passed, and #76 was merged by the
+  gated command.
+- After the merge, `deploy to dev` committed `chore(dev): deploy sha-bd34bd6`,
+  Argo CD rolled out its own repo server and server with the new liveness
+  probes (`5/6`), and then the four services. Sampled every 30 seconds, the node's CPU
+  peaked at 311%, 393% and 251%, each for under a minute, and was otherwise
+  between 47% and 96%. Memory stayed between 2.9 and 3.3 GiB of 4.8.
+- Afterwards, all 10 applications were Synced and Healthy, and all four
+  services ran `sha-bd34bd6@sha256:…`. There were no new restarts in `argocd`
+  or `kube-system`: the one restart each of kube-controller-manager,
+  kube-scheduler, the CloudNativePG operator and Envoy Gateway was 84 minutes
+  old, from the bootstrap.
+- `make promote FROM=dev TO=staging` then opened #77 with exactly those four
+  digests.
+
+The node still reaches its CPU limit for moments during a rollout of all four
+services. With the new probes it rides that out instead of restarting its way
+into a cascade.
 
 **Lesson.** A default that is a working value hides a missing one. For
 anything that decides what runs, a missing value has to be an error, so the

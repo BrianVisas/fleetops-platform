@@ -52,7 +52,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [fleet-api, telemetry-ingest, web-ui, vehicle-sim]
+        # smoke: the post-sync smoke test, built from tests/acceptance (ADR-0012).
+        service: [fleet-api, telemetry-ingest, web-ui, vehicle-sim, smoke]
     steps:
       - uses: actions/checkout@v7
 
@@ -85,7 +86,7 @@ jobs:
       - name: Build for amd64
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: services/${{ matrix.service }}
+          context: ${{ matrix.service == 'smoke' && 'tests/acceptance' || format('services/{0}', matrix.service) }}
           platforms: linux/amd64
           tags: fleetops/${{ matrix.service }}:ci
           build-contexts: ${{ steps.maven-home.outputs.path && format('maven-home={0}', steps.maven-home.outputs.path) || '' }}
@@ -114,7 +115,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [fleet-api, telemetry-ingest, vehicle-sim, web-ui]
+        service: [fleet-api, telemetry-ingest, vehicle-sim, web-ui, smoke]
     env:
       # Exceptions live in one reviewable file with expiry dates.
       # See docs/SECURITY_POLICY.md.
