@@ -62,12 +62,12 @@ jobs:
       - name: Start the stack
         run: $COMPOSE up --detach --no-build --wait --wait-timeout 300
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         if: matrix.suite == 'cucumber'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
           cache-dependency-path: tests/acceptance/cucumber/pom.xml
 

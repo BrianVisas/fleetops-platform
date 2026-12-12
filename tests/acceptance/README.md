@@ -13,7 +13,7 @@ The same scenarios run in three tools (ADR-0006):
 
 | Suite | Language | Scenarios written in | HTTP client |
 |-------|----------|----------------------|-------------|
-| `cucumber/` | Java 21 | `features/*.feature` (Gherkin) | REST Assured |
+| `cucumber/` | Java 25 runtime (Java 21 bytecode) | `features/*.feature` (Gherkin) | REST Assured |
 | `pytest-bdd/` | Python 3 | the same `features/*.feature` | requests |
 | `robot/` | Robot Framework | `*.robot` (keyword-driven Given/When/Then) | RequestsLibrary |
 

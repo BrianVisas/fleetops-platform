@@ -10,7 +10,7 @@ accept it as the customer.
 
 | Service            | Language            | Status        |
 |--------------------|---------------------|---------------|
-| `fleet-api`        | Java 21, Spring Boot| Phase 1       |
+| `fleet-api`        | Java 25 runtime, Spring Boot (Java 21 bytecode) | Phase 1       |
 | `telemetry-ingest` | Go                  | Phase 1       |
 | `vehicle-sim`      | Go                  | Phase 1       |
 | `web-ui`           | HTML/JS or React    | Phase 3       |

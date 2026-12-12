@@ -17,7 +17,7 @@ FROM scratch AS maven-home
 # image the image was built with whatever Maven that image shipped, while CI used
 # the wrapper's version; the two had already drifted apart (3.9.x and 3.10.0)
 # when this changed. See EL-019.
-FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /build
 
 # Maven reads extra arguments from MAVEN_ARGS. CI sets it to --offline, so a
@@ -48,7 +48,7 @@ RUN ./mvnw -B -ntp -DskipTests package
 # Named "runtime" so that CI can rebuild this stage on every run while the
 # build stage above comes from the cache: an upgrade taken from a cached layer
 # is as old as the cache, and the scan found that layer missing fixes (EL-030).
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
 # curl is only here so compose can health-check the container. In Kubernetes the
