@@ -78,6 +78,21 @@ jobs:
               exit 1
             fi
             echo "refuses to render without an image file: $(basename "$env")"
+            # The smoke test as the fleetops-smoke ApplicationSet renders it
+            # (ADR-0012): pinned, and testing its own commit.
+            helm template fleetops-smoke deploy/charts/fleetops-smoke \
+              --values "$env/values.yaml" --values "$env/images/smoke.yaml" > /tmp/smoke.yaml
+            tag=$(yq e '.image.tag' "$env/images/smoke.yaml")
+            if ! grep -qE 'image: "ghcr.io/[^"]+:sha-[0-9a-f]{7}@sha256:[0-9a-f]{64}"' /tmp/smoke.yaml ||
+              ! grep -q "value: \"$tag\"" /tmp/smoke.yaml; then
+              echo "$env: the smoke test does not render pinned, testing $tag"
+              exit 1
+            fi
+            if helm template fleetops-smoke deploy/charts/fleetops-smoke --values "$env/values.yaml" >/dev/null 2>&1; then
+              echo "$env: the smoke test renders without its image file; it must fail instead"
+              exit 1
+            fi
+            echo "smoke test renders pinned, testing $tag: $(basename "$env")"
           done
           deploy/gitops/check-versions.sh
 

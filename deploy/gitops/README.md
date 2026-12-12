@@ -11,7 +11,7 @@ What Argo CD runs on the local cluster (ADR-0010). After a one-time
 | `apps/argocd.yaml` | Argo CD, managing its own release |
 | `apps/envoy-gateway.yaml`, `apps/cloudnative-pg.yaml` | the platform charts, the same releases `cluster-up.sh` installs |
 | `apps/platform-config.yaml` | `infra/local/gateway.yaml` and `infra/local/namespaces.yaml` |
-| `apps/fleetops.yaml` | ApplicationSets: one application per environment and component |
+| `apps/fleetops.yaml` | ApplicationSets: one application per environment and component, and one for the environment's smoke test (ADR-0012) |
 | `argocd/values.yaml` | the Argo CD chart's values, used by the bootstrap and by `apps/argocd.yaml` |
 | `envs/<env>/values.yaml` | what every service in that environment gets: hostname, pull secret. `dev` runs on the local cluster; `staging` is recorded here and runs from Phase 6 (EL-033) |
 | `envs/<env>/images/<service>.yaml` | the image that service runs there, as a commit tag and a digest (ADR-0011) |
@@ -32,12 +32,18 @@ before to be healthy:
 | 0 | `envoy-gateway`, `cloudnative-pg` |
 | 1 | `platform-config` |
 | 2 | `fleetops-<env>-postgres`, `fleetops-<env>-<service>` |
+| 3 | `fleetops-<env>-smoke`, the smoke test, after the services |
 
 ## Common changes
 
 - **A new version in `dev`:** merge to `main`. Once CI has published the
   images, its `deploy to dev` job pins `envs/dev/images` to them and commits
   `chore(dev): deploy sha-<commit>`; Argo CD syncs within three minutes.
+  The deploy is done when `fleetops-dev-smoke`'s last operation is
+  `Succeeded`: its PostSync Job waited for the rollout and then tested the
+  environment (ADR-0012). `make gitops-status` shows it in the OPERATION
+  column, and `kubectl logs -n fleetops-dev job/fleetops-smoke` the log of the
+  last run.
 - **Promote to `staging`:** `make promote FROM=dev TO=staging` on an
   up-to-date `main`, then review and merge the pull request it opens.
 - **Roll back:** revert the commit that moved the environment

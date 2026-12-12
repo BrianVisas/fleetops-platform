@@ -108,3 +108,50 @@ spec:
             duration: 30s
             factor: 2
             maxDuration: 5m
+---
+# The smoke test of each environment (ADR-0012): a PostSync Job that waits for
+# the services to finish rolling out the new images, then tests them. Wave 3,
+# so that the bootstrap creates it after the services. It reads the
+# environment's values (pull secret, image.requireDigest) and its pinned smoke
+# image. No retries: a failed smoke test stays failed until the next deploy,
+# with its log, for a person to read (docs/TEST_STRATEGY.md).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleetops-smoke
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+  template:
+    metadata:
+      name: "fleetops-{{ .env }}-smoke"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: fleetops
+      sources:
+        - repoURL: git@github.com:BrianVisas/fleetops-platform.git
+          targetRevision: main
+          path: deploy/charts/fleetops-smoke
+          helm:
+            releaseName: fleetops-smoke
+            valueFiles:
+              - "$values/deploy/gitops/envs/{{ .env }}/values.yaml"
+              - "$values/deploy/gitops/envs/{{ .env }}/images/smoke.yaml"
+        - repoURL: git@github.com:BrianVisas/fleetops-platform.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "fleetops-{{ .env }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

@@ -122,16 +122,16 @@ echo "== the root application"
 kubectl apply -f deploy/gitops/root.yaml >/dev/null
 
 # Every application synced and healthy: root, argocd, envoy-gateway,
-# cloudnative-pg, platform-config, and dev's database and four services. The
-# first sync pulls the images from GHCR, so it takes a few minutes.
+# cloudnative-pg, platform-config, and dev's database, four services and smoke
+# test. The first sync pulls the images from GHCR, so it takes a few minutes.
 apps_ready() {
   kubectl get applications -n argocd \
     -o jsonpath='{range .items[*]}{.metadata.name} {.status.sync.status} {.status.health.status}{"\n"}{end}' \
     > "${TMPDIR:-/tmp}/fleetops-apps.txt"
-  [ "$(wc -l < "${TMPDIR:-/tmp}/fleetops-apps.txt")" -ge 10 ] \
+  [ "$(wc -l < "${TMPDIR:-/tmp}/fleetops-apps.txt")" -ge 11 ] \
     && ! grep -qvE ' Synced Healthy$' "${TMPDIR:-/tmp}/fleetops-apps.txt"
 }
-echo "waiting for 10 applications to be synced and healthy (up to 20 minutes)"
+echo "waiting for 11 applications to be synced and healthy (up to 20 minutes)"
 waited=0
 until apps_ready; do
   waited=$((waited + 30))
@@ -145,6 +145,24 @@ until apps_ready; do
     "$(wc -l < "${TMPDIR:-/tmp}/fleetops-apps.txt" | tr -d ' ')"
 done
 cat "${TMPDIR:-/tmp}/fleetops-apps.txt"
+
+# Synced and healthy says the pods are up. The smoke test, a PostSync hook of
+# fleetops-dev-smoke, says the environment works (ADR-0012).
+echo "== dev's smoke test"
+smoke_phase() {
+  kubectl get application fleetops-dev-smoke -n argocd -o jsonpath='{.status.operationState.phase}' 2>/dev/null
+}
+logs_hint="kubectl logs -n fleetops-dev job/fleetops-smoke"
+waited=0
+until [ "$(smoke_phase)" = Succeeded ]; do
+  case "$(smoke_phase)" in
+    Failed | Error) fail "dev's smoke test failed; its log: $logs_hint" ;;
+  esac
+  waited=$((waited + 15))
+  [ "$waited" -le 900 ] || fail "dev's smoke test did not finish in 15 minutes; its log: $logs_hint"
+  sleep 15
+done
+echo "smoke test: passed ($logs_hint)"
 
 echo "== checking dev and Argo CD through the gateway"
 host=dev.fleetops.localhost

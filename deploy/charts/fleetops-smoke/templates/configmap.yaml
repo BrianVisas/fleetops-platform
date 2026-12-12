@@ -9,5 +9,5 @@ metadata:
   labels:
     app.kubernetes.io/name: {{ .Release.Name }}
 data:
-  expectedTag: {{ .Values.expectedTag | quote }}
+  expectedTag: {{ include "fleetops-smoke.expectedTag" . | quote }}
   image: {{ include "fleetops-smoke.image" . | quote }}

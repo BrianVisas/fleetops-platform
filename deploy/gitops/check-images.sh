@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Every environment pins every service by digest, and all of an environment's
-# images come from one commit (ADR-0011). cluster.yml runs this, so a missing
+# Every environment pins every service and the smoke test image by digest, and
+# all of an environment's images come from one commit (ADR-0011, ADR-0012). cluster.yml runs this, so a missing
 # file or a mistyped digest fails the pull request instead of a sync.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -10,9 +10,11 @@ fail() { echo "BAD: $*" >&2; status=1; }
 for envdir in deploy/gitops/envs/*/; do
   env=$(basename "$envdir")
   tags=""
-  for values in deploy/charts/fleetops-service/values-*.yaml; do
+  services=$(for values in deploy/charts/fleetops-service/values-*.yaml; do
     service=$(basename "$values" .yaml)
-    service=${service#values-}
+    echo "${service#values-}"
+  done)
+  for service in $services smoke; do
     file=${envdir}images/$service.yaml
     if [ ! -f "$file" ]; then
       fail "$file is missing"

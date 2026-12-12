@@ -82,8 +82,10 @@ cluster-down:
 gitops-bootstrap:
 	infra/local/gitops-bootstrap.sh
 
+# OPERATION is the last sync's result: a failed smoke test shows there as
+# Failed while the application is still Synced and Healthy (ADR-0012).
 gitops-status:
-	kubectl get applications -n argocd
+	kubectl get applications -n argocd -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,OPERATION:.status.operationState.phase,REVISION:.status.sync.revision'
 
 # Promotion (Phase 4 package 5): a pull request that copies one environment's
 # pinned images to the next. dev itself is moved by CI after every merge.
