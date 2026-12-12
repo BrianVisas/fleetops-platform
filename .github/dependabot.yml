@@ -9,9 +9,9 @@ version: 2
 #   releases, like the trivy-action tags in CVE-2026-33634, are usually caught
 #   within days. Cooldown applies to version updates only; security updates are
 #   proposed immediately.
-# - JDK majors ignored: moving Java from 21 to another release changes the
-#   builder image, the runtime image and `java.version` together, and is decided
-#   in an ADR, not merged as a routine bump. Non-LTS releases are never wanted.
+# - JDK majors ignored: changing the Java 25 builder/runtime images, or moving
+#   the compiler target past Java 21, is a coordinated ADR decision, not a
+#   routine bump. Non-LTS releases are never wanted.
 #
 # See docs/SECURITY_POLICY.md.
 
@@ -149,7 +149,7 @@ updates:
       default-days: 14
     ignore:
       # JDK majors are an ADR decision (see the header). One rule covers both
-      # fleet-api stages, the 21-jdk builder and the 21-jre runtime, so a new
+      # fleet-api stages, the 25-jdk builder and the 25-jre runtime, so a new
       # JDK cannot arrive in one stage only. There is no maven image any more:
       # the builder runs the wrapper, which the maven ecosystem above updates
       # (maven-build group). See EL-019.

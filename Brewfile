@@ -8,7 +8,7 @@ brew "docker-compose"
 brew "docker-buildx"
 
 # Languages and build
-cask "temurin@21"
+cask "temurin@25"
 brew "maven"
 brew "go"
 brew "node"

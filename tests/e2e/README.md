@@ -17,7 +17,7 @@ ADR-0007 keeps two:
 | Suite | Language | Runner | Browsers chosen by |
 |-------|----------|--------|--------------------|
 | `playwright-ts/` | TypeScript | Playwright Test | `projects` in `playwright.config.ts` |
-| `playwright-java/` | Java 21 | JUnit 6 | `-Dbrowser`, one Maven run per browser |
+| `playwright-java/` | Java 25 runtime (Java 21 bytecode) | JUnit 6 | `-Dbrowser`, one Maven run per browser |
 
 The Python suite was removed after the bake-off; it is in the history of #43.
 
