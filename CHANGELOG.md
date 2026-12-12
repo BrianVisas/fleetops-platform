@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.4.0](https://github.com/BrianVisas/fleetops-platform/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* **deploy:** Helm chart for the FleetOps services ([#57](https://github.com/BrianVisas/fleetops-platform/issues/57)) ([41c3895](https://github.com/BrianVisas/fleetops-platform/commit/41c389502c7854ff073626c737248afd2c4e05f7))
+* **gitops:** Argo CD runs the local cluster from git ([#62](https://github.com/BrianVisas/fleetops-platform/issues/62)) ([6387ec0](https://github.com/BrianVisas/fleetops-platform/commit/6387ec06d8f8eba8e777eda55cd155e3fcdaa9ee))
+* **infra:** local kind cluster with Envoy Gateway ([#54](https://github.com/BrianVisas/fleetops-platform/issues/54)) ([e06f0fd](https://github.com/BrianVisas/fleetops-platform/commit/e06f0fd687517f10052fbf9d474784f4d10d0c32))
+* **infra:** PostgreSQL on the local cluster with CloudNativePG ([#55](https://github.com/BrianVisas/fleetops-platform/issues/55)) ([45d8c56](https://github.com/BrianVisas/fleetops-platform/commit/45d8c56f6143a2b088d068de33f1c78f1067aa6c))
+
+
+### Bug fixes
+
+* **ci:** build fleet-api's image offline from a cached Maven home ([#61](https://github.com/BrianVisas/fleetops-platform/issues/61)) ([0123d6f](https://github.com/BrianVisas/fleetops-platform/commit/0123d6f6ec23d9910729e356ae24a978fa03d09b))
+* **ci:** build the nightly without the cache and report its failures ([#72](https://github.com/BrianVisas/fleetops-platform/issues/72)) ([fbe63ad](https://github.com/BrianVisas/fleetops-platform/commit/fbe63addbe2dd5174a33d2e54a2c1bf1e4f3bc6d))
+* **deps:** build the Go services with Go 1.27.5 ([#73](https://github.com/BrianVisas/fleetops-platform/issues/73)) ([5c62619](https://github.com/BrianVisas/fleetops-platform/commit/5c626195c5275fa37781817ea52d9314aefbf8dd))
+* **fleet-api:** retry the Maven download in the image build (EL-026) ([#56](https://github.com/BrianVisas/fleetops-platform/issues/56)) ([133a5a9](https://github.com/BrianVisas/fleetops-platform/commit/133a5a9d630f44cc736ea3125bb07c6043ace222))
+* **gitops:** a service without its pinned image fails to render; Argo CD probes for a busy node ([#76](https://github.com/BrianVisas/fleetops-platform/issues/76)) ([bd34bd6](https://github.com/BrianVisas/fleetops-platform/commit/bd34bd64826fe552ecd00559b977113a10c02e73))
+* **gitops:** run dev only on the laptop and check the GHCR token's format ([#63](https://github.com/BrianVisas/fleetops-platform/issues/63)) ([dd3e5ea](https://github.com/BrianVisas/fleetops-platform/commit/dd3e5ea0381282285fb5187f4e4a8e858ca11b11))
+
+
+### CI and delivery
+
+* build each image once per commit and test that build ([#59](https://github.com/BrianVisas/fleetops-platform/issues/59)) ([9a4d36c](https://github.com/BrianVisas/fleetops-platform/commit/9a4d36c15f7883cdc811c14786df4794dec7fa93))
+* **gitops:** CI moves dev to every new image by digest; promotion is a pull request ([#74](https://github.com/BrianVisas/fleetops-platform/issues/74)) ([7d2bf7a](https://github.com/BrianVisas/fleetops-platform/commit/7d2bf7a5189affc4c3f731597cc2e2389360b969))
+
+
+### Build
+
+* **deps:** bump docker/login-action from 4.7.0 to 4.8.0 in the actions group across 1 directory ([#60](https://github.com/BrianVisas/fleetops-platform/issues/60)) ([d88be69](https://github.com/BrianVisas/fleetops-platform/commit/d88be6962cafe857b608d48b3ff72d1089d92390))
+* **deps:** bump org.apache.maven:apache-maven from 3.10.0 to 3.10.2 in /services/fleet-api in the maven-build group across 1 directory ([#66](https://github.com/BrianVisas/fleetops-platform/issues/66)) ([d5e40f2](https://github.com/BrianVisas/fleetops-platform/commit/d5e40f21424a6d96e32aa4e93f77f0a71fce20b3))
+* **deps:** bump org.springframework.boot:spring-boot-starter-parent from 4.1.2 to 4.2.0 in /services/fleet-api in the spring group across 1 directory ([#70](https://github.com/BrianVisas/fleetops-platform/issues/70)) ([801b026](https://github.com/BrianVisas/fleetops-platform/commit/801b0264ba18fd1db1073073869e12c03840ce7c))
+* **deps:** bump robotframework from 7.5 to 7.5.1 in /tests/acceptance/robot in the acceptance-python group across 1 directory ([#51](https://github.com/BrianVisas/fleetops-platform/issues/51)) ([8e1152a](https://github.com/BrianVisas/fleetops-platform/commit/8e1152a848fe8a600dd88148d4edc0c75c6a1307))
+* **deps:** bump the acceptance-java group across 1 directory with 3 updates ([#67](https://github.com/BrianVisas/fleetops-platform/issues/67)) ([ec89e7d](https://github.com/BrianVisas/fleetops-platform/commit/ec89e7deb913fa6658e96b31257773fd520e72f6))
+* **deps:** bump the e2e-java group across 1 directory with 3 updates ([#71](https://github.com/BrianVisas/fleetops-platform/issues/71)) ([e51ed5c](https://github.com/BrianVisas/fleetops-platform/commit/e51ed5cd71dbd55313a638d82837f2860e08d627))
+* **deps:** bump the go-dependencies group across 1 directory with 3 updates ([#68](https://github.com/BrianVisas/fleetops-platform/issues/68)) ([a29f892](https://github.com/BrianVisas/fleetops-platform/commit/a29f892662565c37a183917082dbf1a291024d53))
+* **java:** Java 25 LTS as the runtime and build JDK, Java 21 bytecode ([#81](https://github.com/BrianVisas/fleetops-platform/issues/81)) ([ae36378](https://github.com/BrianVisas/fleetops-platform/commit/ae36378e246420512f25da8a7ae264138b1a7461))
+
+
+### Tests
+
+* **smoke:** dev runs the smoke test after every sync ([#80](https://github.com/BrianVisas/fleetops-platform/issues/80)) ([b0ae5b6](https://github.com/BrianVisas/fleetops-platform/commit/b0ae5b673a3be75d9a9478eb56faa44a4c24630f))
+* **smoke:** the post-sync smoke test as an image and a chart, tested on kind ([#78](https://github.com/BrianVisas/fleetops-platform/issues/78)) ([b74456e](https://github.com/BrianVisas/fleetops-platform/commit/b74456e5670679a28519b85d28ea828b0cc7a079))
+
+
+### Documentation
+
+* plan Phase 4 (Kubernetes and GitOps) ([#52](https://github.com/BrianVisas/fleetops-platform/issues/52)) ([e741812](https://github.com/BrianVisas/fleetops-platform/commit/e741812ee8cafb5535d8f5c6ddb5fdbdefe7efb1))
+
 ## [0.3.0](https://github.com/BrianVisas/fleetops-platform/compare/v0.2.0...v0.3.0) (2026-11-18)
 
 
