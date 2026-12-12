@@ -52,6 +52,7 @@ Every entry follows the same structure:
 | [EL-034](#el-034-a-nightly-that-never-ran) | A nightly that never ran | CI | fixed |
 | [EL-035](#el-035-green-checks-from-four-days-ago) | Green checks from four days ago | workflow | no code change |
 | [EL-036](#el-036-dev-fell-back-to-v030-and-the-node-ran-out-of-cpu) | dev fell back to v0.3.0, and the node ran out of CPU | GitOps | fixed |
+| [EL-037](#el-037-a-build-that-failed-before-it-started) | A build that failed before it started | CI | no code change |
 
 ---
 
@@ -1489,4 +1490,41 @@ anything that decides what runs, a missing value has to be an error, so the
 system stops instead of guessing. And when one change has to reach two objects
 that a controller updates at different times, either make the order
 irrelevant or ship it in two steps.
+
+## EL-037: A build that failed before it started
+
+2026-12-11 · CI · no code change; one rerun
+
+**Symptom.** #79, the promotion of `sha-b74456e` to `staging`, failed one check,
+`image (smoke)`, after 1 minute 29 seconds. #79 changes five YAML files under
+`envs/staging`, and the same image had built on #78 and on `main` 20 minutes
+earlier. The gated merge (EL-036) stopped at the red check, as intended.
+
+**Root cause.** Not what it looked like. The smoke image installs its Python
+packages from PyPI on every build, because its one stage is the `runtime`
+stage CI always rebuilds (EL-030), and that was the first guess. The log said
+something else, before any build step ran:
+
+```
+#3 [internal] load metadata for docker.io/library/alpine:3.24
+#3 ERROR: failed to authorize: DeadlineExceeded: context deadline exceeded
+```
+
+buildx asks Docker Hub for the current digest of the base image before it
+builds, and Docker Hub did not hand out a token within 60 seconds. Any of the
+five images could have hit it; the four other builds in the same run got
+theirs.
+
+**Fix.** None in the code. The failed job was rerun once, and built the image
+in 30 seconds; #79 was merged on that run. A mirror for the base images
+(`mirror.gcr.io`, or copies in GHCR) would remove Docker Hub from every build,
+and is on the list with digest-pinned base images. One timeout does not justify
+it; a second one would.
+
+**Verification.** The rerun of run 48867811646 was green, and #79 was merged
+with 26 checks passed.
+
+**Lesson.** Read the failed step before naming a cause. The step that seemed
+the likeliest to fail was never reached, and the fix planned for it (a cached
+dependency stage) would have changed nothing.
 

@@ -43,7 +43,7 @@ spec:
             - name: DEPLOYMENTS
               value: {{ join " " .Values.deployments | quote }}
             - name: EXPECTED_TAG
-              value: {{ .Values.expectedTag | quote }}
+              value: {{ include "fleetops-smoke.expectedTag" . | quote }}
             - name: TIMEOUT_SECONDS
               value: {{ .Values.timeoutSeconds | quote }}
             - name: FLEET_API_URL

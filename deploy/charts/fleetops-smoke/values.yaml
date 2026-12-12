@@ -16,7 +16,8 @@ image:
 imagePullSecrets: []
 
 # The tag every deployment below must run before the scenarios start. Empty
-# skips that check; the environments set it to their commit tag.
+# means the smoke image's own tag: an environment's images all come from one
+# commit (check-images.sh), so that is the tag of the deploy being tested.
 expectedTag: ""
 
 deployments:

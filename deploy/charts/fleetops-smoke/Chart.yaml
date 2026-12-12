@@ -2,5 +2,5 @@ apiVersion: v2
 name: fleetops-smoke
 description: The post-deployment smoke test of one FleetOps environment, run as a Job after every sync (ADR-0012)
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.3.0"
