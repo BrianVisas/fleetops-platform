@@ -83,16 +83,28 @@ polling interval (three minutes by default) between a merge and the sync.
 
 ## Done when
 
-- [ ] `make cluster-up` and a one-time `make gitops-bootstrap` give a cluster in
-      which Argo CD runs every component from git
-- [ ] Merging a change to `main` results in the new version running in `dev`,
-      with the post-sync smoke test green and no manual `kubectl`
-- [ ] Promotion to `staging` is a pull request, and reverting it rolls
-      `staging` back (in git from package 5; running from Phase 6, EL-033)
-- [ ] Every chart passes `helm lint` and the Trivy config scan, and installs
-      on kind in CI with the acceptance suites passing against it
-- [ ] No secret in git: repository access, registry access and database
-      passwords exist only in the cluster
+- [x] `make cluster-up` and a one-time `make gitops-bootstrap` give a cluster in
+      which Argo CD runs every component from git. 2026-12-13, from
+      `make cluster-down`: 11 of 11 applications synced and healthy after
+      about 7 minutes, dev's smoke test passed, dev and Argo CD answered
+      through the gateway.
+- [x] Merging a change to `main` results in the new version running in `dev`,
+      with the post-sync smoke test green and no manual `kubectl`. #81 on
+      2026-12-12: `deploy to dev` committed `sha-ae36378`, Argo CD rolled the
+      services, and the smoke test waited 1 minute 47 seconds for the rollout
+      and passed.
+- [x] Promotion to `staging` is a pull request, and reverting it rolls
+      `staging` back (in git from package 5; running from Phase 6, EL-033).
+      #84 promoted `sha-ae36378`, #85 reverted it, and staging was back on
+      `sha-b74456e`.
+- [x] Every chart passes `helm lint` and the Trivy config scan, and installs
+      on kind in CI with the acceptance suites passing against it: the
+      `cluster` job and `security.yml` on every pull request, and the smoke
+      chart on kind since #78.
+- [x] No secret in git: repository access, registry access and database
+      passwords exist only in the cluster. gitleaks checks every pull request;
+      the deploy key and the GHCR token live in `~/.config/fleetops` and in the
+      cluster, and CloudNativePG generates the database passwords.
 - [x] ADR-0008, ADR-0010, ADR-0011 and ADR-0012 record the decisions
-- [ ] `docs/RUNBOOK.md` is written
+- [x] `docs/RUNBOOK.md` is written
 - [ ] Tag `v0.4.0` via release-please
