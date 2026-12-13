@@ -107,4 +107,5 @@ polling interval (three minutes by default) between a merge and the sync.
       cluster, and CloudNativePG generates the database passwords.
 - [x] ADR-0008, ADR-0010, ADR-0011 and ADR-0012 record the decisions
 - [x] `docs/RUNBOOK.md` is written
-- [ ] Tag `v0.4.0` via release-please
+- [x] Tag `v0.4.0` via release-please: #53, published 2026-12-13, after the
+      full CI on `main` had passed

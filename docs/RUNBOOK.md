@@ -263,6 +263,22 @@ Renewing the GHCR token, before it expires:
    secret in the cluster, and changes nothing else.
 4. Delete the old token on GitHub.
 
+## Release a version
+
+At the end of a phase, release-please's pull request holds the changelog since
+the last version. It never has checks (`docs/WORKFLOW.md`, step 6):
+
+```bash
+gh pr diff <number> --name-only     # CHANGELOG.md and .release-please-manifest.json only
+gh pr merge <number> --squash --delete-branch --body "" && git pull --ff-only
+RUN=$(gh run list --workflow ci.yml --branch main --event push -L 1 --json databaseId -q '.[0].databaseId')
+caffeinate -i gh run watch "$RUN" --exit-status > /dev/null && gh release view v<version>
+```
+
+The run on `main` tests the merge like any other, and only then creates the tag,
+the GitHub release, and the images tagged with the version. v0.4.0 went out
+this way on 2026-12-13.
+
 ## Repository settings
 
 `main` has a ruleset: no deletion, no force-push (`infra/github`). After a
