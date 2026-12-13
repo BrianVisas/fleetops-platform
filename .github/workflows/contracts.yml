@@ -1,0 +1,278 @@
+name: contracts
+
+# Consumer-driven contract tests (Phase 5). Right now this is the Pact candidate
+# of the bake-off on one boundary, vehicle-sim -> fleet-api:
+#
+#   consumer  vehicle-sim's real client runs against a Pact mock server and
+#             writes the contract (the pact file) as an artifact
+#   provider  fleet-api replays the contract against the running application;
+#             this is also the control run for the mutants: unmutated code
+#             must pass, or the mutant results mean nothing
+#   mutants   each script in tests/contracts/mutants makes one deliberate API
+#             change to fleet-api and says whether it should break vehicle-sim;
+#             the job passes when the contract test agrees with that
+#
+# The pact file is not committed. Both sides use the one the consumer job made
+# in the same run, so they can never check different versions of it.
+
+on:
+  pull_request:
+    paths:
+      - "services/vehicle-sim/**"
+      - "services/fleet-api/**"
+      - "tests/contracts/**"
+      - ".github/workflows/contracts.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/vehicle-sim/**"
+      - "services/fleet-api/**"
+      - "tests/contracts/**"
+      - ".github/workflows/contracts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    name: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      # The mutants cost one fleet-api build each, so they run when the contract
+      # tests or the mutants themselves change, and on demand - not on every
+      # fleet-api change.
+      mutants: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.contracts == 'true' }}
+      list: ${{ steps.list.outputs.mutants }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: changes
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            contracts:
+              - "tests/contracts/**"
+              - ".github/workflows/contracts.yml"
+              - "services/vehicle-sim/contract_test.go"
+              - "services/fleet-api/src/test/java/com/fleetops/fleetapi/contract/**"
+
+      - id: list
+        run: |
+          mutants=$(find tests/contracts/mutants -name '[0-9]*.sh' -printf '%f\n' | sort | jq -R . | jq -sc .)
+          echo "mutants=$mutants" >> "$GITHUB_OUTPUT"
+          echo "mutants: $mutants"
+
+  consumer:
+    name: consumer (vehicle-sim)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/vehicle-sim
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/vehicle-sim/go.mod
+          cache-dependency-path: services/vehicle-sim/go.sum
+
+      # pact-go is a Go wrapper around a Rust library (the Pact FFI). The CLI
+      # that installs the library is built from the same version go.mod pins,
+      # so the two cannot drift apart. /usr/local/lib needs sudo.
+      - name: Install the Pact FFI library
+        run: |
+          version=$(go list -m -f '{{.Version}}' github.com/pact-foundation/pact-go/v2)
+          go install "github.com/pact-foundation/pact-go/v2@${version}"
+          sudo "$(go env GOPATH)/bin/pact-go" -l INFO install
+          sudo ldconfig
+
+      - name: Run the consumer contract test
+        run: go test -tags=contract -count=1 -v -run TestFleetAPIContract .
+
+      - name: Show the contract
+        run: |
+          jq -c '.interactions[] | {description, state: .providerStates[0].name, method: .request.method, path: .request.path, status: .response.status}' pacts/*.json
+
+      - name: Upload the contract
+        uses: actions/upload-artifact@v7
+        with:
+          name: pacts
+          path: services/vehicle-sim/pacts/
+          if-no-files-found: error
+          retention-days: 7
+
+  provider:
+    name: provider (fleet-api)
+    needs: consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/fleet-api
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same cached Maven home the image build uses (EL-031).
+      - uses: ./.github/actions/maven-home
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: pacts
+          path: services/fleet-api/target/pacts
+
+      # Only the contract test: -Dtest=none skips the unit tests, -Dit.test picks
+      # the one failsafe class, and the coverage gate is off because a single
+      # test class says nothing about coverage.
+      - name: Verify fleet-api against the contract
+        run: >-
+          ./mvnw -B -ntp verify -Djacoco.skip=true
+          -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
+          -Dit.test=ContractVerificationPact
+
+      - name: Upload the verification report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: provider-verification
+          path: services/fleet-api/target/failsafe-reports/
+          retention-days: 7
+
+  mutants:
+    name: mutant ${{ matrix.mutant }}
+    needs: [scope, provider]
+    if: needs.scope.outputs.mutants == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mutant: ${{ fromJSON(needs.scope.outputs.list) }}
+    env:
+      MUTANT: ${{ matrix.mutant }}
+      REPORT: services/fleet-api/target/failsafe-reports/TEST-com.fleetops.fleetapi.contract.ContractVerificationPact.xml
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/maven-home
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: pacts
+          path: services/fleet-api/target/pacts
+
+      - name: Apply the mutant
+        id: apply
+        run: |
+          expect=$(sed -n 's/^# expect: //p' "tests/contracts/mutants/$MUTANT")
+          case "$expect" in
+            break|harmless) ;;
+            *) echo "::error::$MUTANT has no '# expect: break|harmless' line"; exit 1 ;;
+          esac
+          bash "tests/contracts/mutants/$MUTANT"
+          git diff
+
+          # Only the contract test runs here. A mutant that changes a record's
+          # constructor would otherwise fail to compile some unrelated unit
+          # test, and a compile error is not a verdict on the contract.
+          find services/fleet-api/src/test/java -name '*.java' \
+            -not -path '*/contract/*' -not -path '*/support/*' -delete
+          # The Maven home step compiled every test already; drop those classes
+          # too, or the stale ones stay on the test classpath.
+          rm -rf services/fleet-api/target/test-classes
+          echo "expect=$expect" >> "$GITHUB_OUTPUT"
+
+      # A failing verification is a result here, not an error, so the exit code
+      # is recorded and the next step judges it.
+      - name: Verify the mutated fleet-api against the contract
+        working-directory: services/fleet-api
+        run: |
+          set +e
+          ./mvnw -B -ntp verify -Djacoco.skip=true \
+            -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dit.test=ContractVerificationPact
+          echo "maven exit code: $?"
+
+      - name: Compare with the expectation
+        env:
+          EXPECT: ${{ steps.apply.outputs.expect }}
+        run: |
+          # No report means the build broke before any interaction was replayed
+          # (for example the mutant does not compile). That says nothing about
+          # the contract test, so it must not count as "break".
+          if [ ! -f "$REPORT" ]; then
+            echo "::error::$MUTANT: no failsafe report, the build failed before verification"
+            exit 1
+          fi
+          suite=$(grep -m1 -o '<testsuite [^>]*>' "$REPORT")
+          tests=$(sed -n 's/.* tests="\([0-9]*\)".*/\1/p' <<< "$suite")
+          failures=$(sed -n 's/.* failures="\([0-9]*\)".*/\1/p' <<< "$suite")
+          errors=$(sed -n 's/.* errors="\([0-9]*\)".*/\1/p' <<< "$suite")
+          echo "interactions: $tests, failed: $failures, errors: $errors"
+
+          # Zero interactions would make every mutant look harmless, and an
+          # error (a state handler throwing) is a broken test, not a detection.
+          if [ "${tests:-0}" -eq 0 ] || [ "${errors:-0}" -ne 0 ]; then
+            echo "::error::$MUTANT: inconclusive ($tests interactions, $errors errors)"
+            exit 1
+          fi
+
+          if [ "$failures" -gt 0 ]; then got="break"; else got="harmless"; fi
+          if [ "$got" = "$EXPECT" ]; then verdict=correct; else verdict=WRONG; fi
+
+          mkdir -p "$RUNNER_TEMP/result"
+          printf '| %s | %s | %s | %s of %s | %s |\n' \
+            "$MUTANT" "$EXPECT" "$got" "$failures" "$tests" "$verdict" \
+            > "$RUNNER_TEMP/result/${MUTANT%.sh}.md"
+          cat "$RUNNER_TEMP/result/${MUTANT%.sh}.md"
+
+          if [ "$verdict" = WRONG ]; then
+            if [ "$EXPECT" = break ]; then
+              echo "::error::$MUTANT: a breaking change got through the contract test (false negative)"
+            else
+              echo "::error::$MUTANT: a harmless change was flagged as breaking (false positive)"
+            fi
+            exit 1
+          fi
+
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutant-${{ matrix.mutant }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  summary:
+    name: mutant summary
+    needs: mutants
+    if: always() && needs.mutants.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutant-*
+          path: results
+          merge-multiple: true
+
+      - name: Write the table
+        run: |
+          {
+            echo "### Pact: mutants on vehicle-sim -> fleet-api"
+            echo
+            echo "| mutant | expected | got | failed interactions | verdict |"
+            echo "|---|---|---|---|---|"
+            cat results/*.md 2>/dev/null | sort
+          } | tee -a "$GITHUB_STEP_SUMMARY"

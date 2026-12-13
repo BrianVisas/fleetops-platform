@@ -38,8 +38,12 @@ names the consumer and the interaction it broke.
   candidates, both free:
   - **Pact**, consumer-driven: each consumer's tests record the requests it
     makes and the responses it relies on, as a pact file; the provider's build
-    replays them against itself. The pact files live in the repository, so no
-    broker is needed (PactFlow is paid; a self-hosted broker is one more server).
+    replays them against itself. No broker is needed (PactFlow is paid; a
+    self-hosted broker is one more server): in this monorepo the consumer job
+    hands the pact file to the provider job as an artifact of the same run.
+    *Changed in package 2:* the plan was to commit the pact files, but a
+    committed copy can fall behind the consumer code that produces it, and
+    then the provider is checked against a contract nobody makes any more.
   - **OpenAPI**, provider-driven: fleet-api publishes its API as an OpenAPI
     document generated from the code (springdoc); Schemathesis tests the running
     API against it, and each consumer's requests are validated against the same
@@ -47,10 +51,13 @@ names the consumer and the interaction it broke.
 
   Scored, as in Phase 3, against criteria fixed before the first run:
 
-  1. **It catches the planted breaks**, each on its own branch: a renamed field
-     in a response that vehicle-sim reads, a changed status code that it
-     checks, and a new required field in a request it sends. Each must turn
-     the provider's build red.
+  1. **It catches the planted breaks**: a renamed field in a response that
+     vehicle-sim reads, a changed status code that it checks, and a new
+     required field in a request it sends. Each must turn the provider's build
+     red. *Changed in package 2:* the breaks are mutant scripts in
+     `tests/contracts/mutants`, applied one per CI job, instead of one branch
+     each: both candidates run against the same mutants, and every later
+     change to the contract tests is checked against them again.
   2. **It does not flag what no consumer uses.** A new optional field, or a
      change to an endpoint no consumer calls, must stay green.
   3. **The failure says who and what:** the consumer, the request, and the

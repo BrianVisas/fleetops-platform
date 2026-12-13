@@ -52,9 +52,10 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: services/${{ matrix.service }}/go.mod
-          # Keyed on go.mod rather than go.sum: vehicle-sim has no dependencies,
-          # so it has no go.sum, and a missing cache path fails the step.
-          cache-dependency-path: services/${{ matrix.service }}/go.mod
+          # Both modules have a go.sum now (vehicle-sim since the Pact contract
+          # test, which is behind the "contract" build tag and runs in
+          # contracts.yml, not here).
+          cache-dependency-path: services/${{ matrix.service }}/go.sum
 
       - name: Check formatting
         run: |
