@@ -1,5 +1,5 @@
 # Written by deploy/gitops/pin-images.sh (ADR-0011). The digest decides
 # what runs; the tag says which commit on main it was built from.
 image:
-  tag: sha-ae36378
-  digest: sha256:4d33f8e372ab8a3221da636d04c1da70bc7b90fe9b33007db82725b9a25d6437
+  tag: sha-8e923bf
+  digest: sha256:154f7908d307d7bb5b1009fd5718a03b7e8b6b90fc71b7c81b2178f21d54284e
