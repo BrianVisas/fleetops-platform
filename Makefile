@@ -84,14 +84,15 @@ gitops-bootstrap:
 
 # OPERATION is the last sync's result: a failed smoke test shows there as
 # Failed while the application is still Synced and Healthy (ADR-0012).
-# REVISION is a commit or a chart version. Applications with one source report
-# it in .status.sync.revision, those with several (the services, the smoke test)
-# in .status.sync.revisions; one of the two is always empty, so printing both
-# shows whichever there is.
+# REVISION is a commit, a chart version or, for a chart from an OCI registry
+# (Envoy Gateway), a digest, shown without its sha256: prefix. Applications with
+# one source report it in .status.sync.revision, those with several (the
+# services, the smoke test) in .status.sync.revisions; one of the two is always
+# empty, so printing both shows whichever there is.
 gitops-status:
 	@printf '%-30s %-10s %-12s %-10s %s\n' NAME SYNC HEALTH OPERATION REVISION
 	@kubectl get applications -n argocd -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.sync.status}{"\t"}{.status.health.status}{"\t"}{.status.operationState.phase}{"\t"}{.status.sync.revision}{.status.sync.revisions[0]}{"\n"}{end}' \
-		| awk -F'\t' '{ printf "%-30s %-10s %-12s %-10s %.7s\n", $$1, $$2, $$3, $$4, $$5 }'
+		| awk -F'\t' '{ rev = $$5; sub(/^sha256:/, "", rev); printf "%-30s %-10s %-12s %-10s %.7s\n", $$1, $$2, $$3, $$4, rev }'
 
 # Promotion (Phase 4 package 5): a pull request that copies one environment's
 # pinned images to the next. dev itself is moved by CI after every merge.

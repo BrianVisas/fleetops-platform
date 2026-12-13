@@ -30,7 +30,13 @@ I play two roles in this repo. Keep them separate.
    The `sleep` gives GitHub time to register them, and `&&` stops the merge
    when they fail.
 6. At the end of a phase, merge release-please's release pull request; it
-   creates the tag and the GitHub release (ADR-0005).
+   creates the tag and the GitHub release (ADR-0005). It is the one pull
+   request merged without checks, because it has none: release-please pushes
+   it with `GITHUB_TOKEN`, and GitHub starts no workflow for those pushes.
+   Check that it changes only `CHANGELOG.md` and `.release-please-manifest.json`
+   (`gh pr diff <number> --name-only`), then merge it without the wait. The
+   gate is the run on `main` that the merge starts: the tag and the version's
+   images come only after every check in it passed (ADR-0009).
 
 ## Rules
 
