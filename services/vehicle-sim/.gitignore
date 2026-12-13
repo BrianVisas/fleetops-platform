@@ -1,0 +1,4 @@
+# Written by the Pact contract test (go test -tags=contract). The contract is
+# an artifact of the contracts workflow, not a committed file.
+pacts/
+logs/

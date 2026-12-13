@@ -1,7 +1,9 @@
 # ---- build ----
 # The Go toolchain version here decides which stdlib is compiled into the binary,
-# so it is a security input, not a convenience. This service has no third-party
-# dependencies at all, which is why every one of its 22 findings was stdlib.
+# so it is a security input, not a convenience. The binary has no third-party
+# dependencies, which is why every one of its 22 findings was stdlib. go.sum
+# lists pact-go, but only the contract test imports it (build tag "contract",
+# and .dockerignore keeps test files out), so none of it is compiled in.
 #
 # The build stage runs on the build machine's own architecture ($BUILDPLATFORM)
 # and cross-compiles for the target, so an arm64 image costs no emulated
@@ -10,7 +12,7 @@ FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /build
 
-COPY go.mod ./
+COPY go.mod go.sum ./
 COPY *.go ./
 
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
