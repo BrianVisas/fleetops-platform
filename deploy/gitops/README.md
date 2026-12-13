@@ -63,5 +63,8 @@ before to be healthy:
 make gitops-status
 ```
 
+`docs/RUNBOOK.md` has what to do when something there is not `Synced`,
+`Healthy` and `Succeeded`.
+
 The UI is at http://argocd.fleetops.localhost:8000, user `admin`; the
 bootstrap prints how to read the password.
