@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.1](https://github.com/BrianVisas/fleetops-platform/compare/v0.4.0...v0.4.1) (2026-12-13)
+
+
+### Tests
+
+* **contracts:** Pact candidate and mutants for vehicle-sim -&gt; fleet-api ([#89](https://github.com/BrianVisas/fleetops-platform/issues/89)) ([4faf2d6](https://github.com/BrianVisas/fleetops-platform/commit/4faf2d6990ab7c6d73e439b9a533e3a430647cda))
+
+
+### Documentation
+
+* the Phase 5 plan, and Phase 4 closed ([#87](https://github.com/BrianVisas/fleetops-platform/issues/87)) ([54f3b0d](https://github.com/BrianVisas/fleetops-platform/commit/54f3b0d7daf3d82170949162a8c89c81767f1dd2))
+
 ## [0.4.0](https://github.com/BrianVisas/fleetops-platform/compare/v0.3.0...v0.4.0) (2026-12-13)
 
 
