@@ -19,7 +19,7 @@
 		<!-- Cucumber 8 no longer ships Jackson; its html and json plugins need one.
 		     Jackson 3, the same line fleet-api uses, and the one REST Assured picks
 		     up when it is the only Jackson on the classpath. -->
-		<jackson.version>3.3.0</jackson.version>
+		<jackson.version>3.3.1</jackson.version>
 	</properties>
 
 	<dependencyManagement>
@@ -98,7 +98,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
-				<version>3.6.1</version>
+				<version>3.7.0</version>
 				<configuration>
 					<!-- Only the suite engine: otherwise Surefire would also hand the
 					     Cucumber engine a class selector of its own. -->
